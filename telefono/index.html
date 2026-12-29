@@ -1,0 +1,141 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Concept non ufficiale, scegli il tuo posto in aereo</title>
+<meta name="robots" content="noindex">
+<meta name="description" content="Progetto personale dimostrativo, non affiliato a Ryanair. Nessuna prenotazione reale.">
+<link rel="icon" href="media/harp.svg">
+<link rel="stylesheet" href="fonts/fonts.css">
+<link rel="stylesheet" href="style.css?v=52">
+</head>
+<body data-screen="hero">
+
+<div class="world" id="world" aria-hidden="true">
+  <div class="layer on" id="l-hero">
+    <img src="media/hero.webp" alt="">
+    <video id="v-hero" src="media/hero.mp4" muted loop autoplay playsinline></video>
+    <div class="city" id="city">DUBLINO</div>
+    <img src="media/plane.webp" alt="">
+  </div>
+  <div class="layer" id="l-top"><canvas id="plane"></canvas><div class="tints" id="tints"></div></div>
+  <div class="layer" id="l-view">
+    <canvas id="look" width="1920" height="1080"></canvas>
+    <div class="rest" id="rest"><img data-src="media/window*.jpg" alt=""><video id="v-win" data-src="media/win*.mp4" muted loop playsinline></video></div>
+    <img id="cab" data-src="media/cabin*.jpg" alt="">
+  </div>
+  <video class="clip" id="c-up" src="media/up.mp4" muted playsinline preload="auto"></video>
+  <video class="clip" id="c-up_r" src="media/up_r.mp4" muted playsinline preload="auto"></video>
+</div>
+<canvas id="tunnel" aria-hidden="true"></canvas>
+<div class="shade" aria-hidden="true"></div>
+<div class="world seatworld"><div class="seats" id="seats" role="group" aria-label="Posti in cabina"></div></div>
+<div class="grab" id="grab" tabindex="0" role="slider" aria-label="Guardati intorno nella cabina" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"></div>
+
+<header>
+  <button class="logo" id="logo" aria-label="Ryanair, torna all'inizio"><i class="harp"></i><span>RYANAIR</span></button><small class="unoff">Concept<br>non ufficiale</small>
+  <ol class="steps" id="steps"><li>01&ensp;Viaggio</li><li>02&ensp;Zona</li><li>03&ensp;Posto</li><li>04&ensp;Biglietto</li></ol>
+</header>
+<button class="back glass" id="back"><svg><use href="#i-left"/></svg>Indietro</button>
+
+<section class="screen" data-for="hero">
+  <p class="trip"><span>Da Milano Bergamo</span><span><svg><use href="#i-cal"/></svg>Ven 15 gen</span><span><svg><use href="#i-user"/></svg>1 adulto</span></p>
+  <h1 class="sr">Milano Bergamo – Dublino</h1>
+  <div class="bar">
+    <button class="round" id="prev" aria-label="Partenza precedente"><svg><use href="#i-left"/></svg></button>
+    <div class="time"><b data-t="dep"></b><small>Milano Bergamo</small></div>
+    <div class="leg"><small data-t="dur"></small><i><svg><use href="#i-plane"/></svg></i><small data-t="no"></small></div>
+    <div class="time"><b data-t="arr"></b><small>Dublino T1</small></div>
+    <button class="round" id="next" aria-label="Partenza successiva"><svg><use href="#i-right"/></svg></button>
+    <div class="sum"><small>A partire da</small><b data-t="fare"></b></div>
+    <button class="cta" id="toEnv">Scegli la zona<svg><use href="#i-arrow"/></svg></button>
+  </div>
+  <button class="link" id="allBtn" aria-expanded="false"><svg><use href="#i-clock"/></svg>Tutte le partenze<svg class="chev"><use href="#i-up"/></svg></button>
+  <div class="pop" id="all" hidden></div>
+</section>
+
+<section class="screen" data-for="env">
+  <div class="title"><h2>Scegli la zona</h2><p>Milano Bergamo <svg><use href="#i-arrow"/></svg> Dublino <em></em> <span data-t="dep"></span></p></div>
+  <div class="cards" id="cards" role="radiogroup" aria-label="Zona della cabina"></div>
+  <div class="foot">
+    <div class="info"><b data-t="zone"></b><small data-t="zdesc"></small></div>
+    <button class="glass" id="visit"><svg><use href="#i-eye"/></svg>Visita a bordo</button>
+    <div class="sum line"><small>Totale</small><b data-t="total"></b></div>
+    <button class="cta" id="toSeats">Scegli il posto<svg><use href="#i-arrow"/></svg></button>
+  </div>
+</section>
+
+<section class="screen" data-for="seats">
+  <div class="title"><h2 data-t="zone"></h2><button class="sub" id="zoneBtn" aria-expanded="false"><span data-t="rows"></span><i class="dot"></i>Cambia zona<svg><use href="#i-down"/></svg></button><div class="pop zones" id="zonePop" hidden></div></div>
+  <button class="glass map2d" id="mapBtn" aria-pressed="false"><svg><use href="#i-grid"/></svg><span>Mappa 2D</span></button>
+  <div class="flat" id="flat" hidden></div>
+  <div class="legend"><button class="find" id="find"><svg><use href="#i-list"/></svg>Trova posto</button><span><i></i>Libero</span><span><i class="s"></i>Scelto</span><span><i class="x"></i>Occupato</span></div>
+  <div class="foot">
+    <div class="info ico"><svg><use href="#i-seat"/></svg><div><b data-t="seat"></b><small data-t="pos"></small></div></div>
+    <div class="sum line"><small>Totale</small><b data-t="total"></b></div>
+    <button class="round eye" id="eye" aria-label="Rivedi la vista dal posto" hidden><svg><use href="#i-eye"/></svg></button>
+    <button class="cta" id="toView"><svg class="pre"><use href="#i-eye"/></svg><span>Vista dal posto</span><svg><use href="#i-arrow"/></svg></button>
+  </div>
+</section>
+
+<section class="screen" data-for="view">
+  <div class="side" id="side" role="group" aria-label="Cosa guardare"><button data-v="0" aria-pressed="true">Finestrino</button><button data-v="1" aria-pressed="false">Corridoio</button></div>
+  <div class="foot">
+    <button class="thumb" id="toSpin"><img src="media/spin/000.webp" alt=""><span>La poltrona<small><svg><use href="#i-rot"/></svg>360°</small></span></button>
+    <div class="info"><b data-t="zone"></b><small data-t="where"></small></div>
+    <div class="sum line"><small>Totale</small><b data-t="total"></b></div>
+    <button class="cta" id="viewOk">Continua<svg><use href="#i-arrow"/></svg></button>
+  </div>
+</section>
+
+<div class="spin" id="spin" role="dialog" aria-label="La poltrona a 360 gradi" aria-hidden="true">
+  <canvas id="turn" width="1600" height="900" tabindex="0" role="slider" aria-label="Ruota la poltrona" aria-valuemin="0" aria-valuemax="359" aria-valuenow="0"></canvas>
+  <div class="feat"><small data-t="rows"></small><h2 data-t="zone"></h2><ul id="feats"></ul></div>
+  <div class="dial"><svg viewBox="0 0 200 200" id="dial"></svg><b>360°</b><small>Vista interattiva</small></div>
+  <p class="hint"><svg><use href="#i-rot"/></svg>Trascina per ruotare</p>
+  <button class="close" id="spinX" aria-label="Chiudi"><svg><use href="#i-x"/></svg></button>
+</div>
+
+<div class="ticketwrap" id="ticket" aria-hidden="true">
+  <div>
+    <article class="ticket" id="tk">
+      <div class="tl">
+        <small class="kick" id="kick">Il tuo viaggio</small>
+        <h2>Milano <svg><use href="#i-arrow"/></svg> Dublino</h2>
+        <div class="photo"></div>
+        <div class="when"><span><svg><use href="#i-cal"/></svg>Venerdì 15 gennaio 2027</span><span data-t="no"></span></div>
+        <div class="tt"><div><b data-t="dep"></b><small>Milano Bergamo</small></div><div class="leg"><i><svg><use href="#i-plane"/></svg></i><small data-t="dur"></small></div><div><b data-t="arr"></b><small>Dublino T1</small></div></div>
+      </div>
+      <div class="tr">
+        <div class="who"><img src="media/spin/000.webp" alt=""><div><small data-t="rows"></small><b data-t="zone"></b><small class="g" data-t="pos"></small></div><span><svg><use href="#i-user"/></svg>1 adulto</span></div>
+        <div class="name"><label class="sr" for="nm">Nome e cognome</label><input id="nm" autocomplete="off" placeholder="Nome e cognome" maxlength="40"><b id="nmout"></b><span>Posto <strong data-t="sid"></strong></span></div>
+        <small class="g priv">Il nome resta solo sul tuo dispositivo</small>
+        <div class="tot"><span>Totale</span><b data-t="total"></b></div>
+        <button class="buy" id="buy">Simula acquisto<svg><use href="#i-arrow"/></svg></button>
+        <small class="g c priv">Nessun addebito e nessuna prenotazione reale</small>
+        <div class="done"><span class="logo2"><i class="harp"></i>RYANAIR</span><div><div class="bars" id="bars"></div><small id="code"></small></div></div>
+        <small class="fac">Facsimile, non valido per viaggiare. Progetto non affiliato a Ryanair</small>
+      </div>
+    </article>
+    <div class="acts" id="a1"><button class="glass" id="chg"><svg><use href="#i-seat"/></svg>Cambia posto</button><button class="glass" id="rev"><svg><use href="#i-eye"/></svg>Rivedi il posto</button></div>
+    <div class="acts" id="a2" hidden><button class="glass w" id="prt"><svg><use href="#i-print"/></svg>Stampa / PDF</button><button class="glass" id="again">Nuovo viaggio<svg><use href="#i-arrow"/></svg></button></div>
+  </div>
+</div>
+
+<svg width="0" height="0" style="position:absolute"><defs>
+<symbol id="i-left" viewBox="0 0 24 24"><path d="M14 6l-6 6 6 6"/></symbol><symbol id="i-right" viewBox="0 0 24 24"><path d="M10 6l6 6-6 6"/></symbol>
+<symbol id="i-up" viewBox="0 0 24 24"><path d="M6 15l6-6 6 6"/></symbol><symbol id="i-down" viewBox="0 0 24 24"><path d="M6 9l6 6 6-6"/></symbol>
+<symbol id="i-arrow" viewBox="0 0 24 24"><path d="M4 12h16M14 6l6 6-6 6"/></symbol><symbol id="i-x" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></symbol>
+<symbol id="i-cal" viewBox="0 0 24 24"><path d="M4 6h16v14H4zM4 10h16M8 3v4M16 3v4"/></symbol><symbol id="i-user" viewBox="0 0 24 24"><circle cx="12" cy="8" r="4"/><path d="M4 21c0-5 4-7 8-7s8 2 8 7"/></symbol>
+<symbol id="i-clock" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></symbol><symbol id="i-eye" viewBox="0 0 24 24"><path d="M2 12s4-7 10-7 10 7 10 7-4 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></symbol>
+<symbol id="i-grid" viewBox="0 0 24 24"><path d="M4 4h16v16H4zM12 4v16M4 12h16"/></symbol><symbol id="i-list" viewBox="0 0 24 24"><path d="M4 7h16M4 12h10M4 17h7"/></symbol>
+<symbol id="i-seat" viewBox="0 0 24 24"><path d="M7 4h7l1 10H8zM5 12l1 6h12v-4h-3M8 18v3M16 18v3"/></symbol><symbol id="i-rot" viewBox="0 0 24 24"><path d="M3 12c0-3 4-5 9-5s9 2 9 5-4 5-9 5M15 14l-3 3 3 3"/></symbol>
+<symbol id="i-drag" viewBox="0 0 24 24"><path d="M2 12h20M6 8l-4 4 4 4M18 8l4 4-4 4"/></symbol><symbol id="i-print" viewBox="0 0 24 24"><path d="M7 9V3h10v6M7 17H4V9h16v8h-3M7 14h10v7H7z"/></symbol>
+<symbol id="i-plane" viewBox="0 0 24 24"><path class="f" d="M21 12c0-1-1-1.6-2.4-1.6h-4.4L9.6 3H7.7l2.2 7.4H5.6L4 8.2H2.6L3.5 12l-.9 3.8H4l1.600-2.200h4.300L7.700 21h1.900l4.600-7.400h4.400C20 13.600 21 13 21 12z"/></symbol>
+<symbol id="i-ck" viewBox="0 0 24 24"><path d="M5 12l5 5 9-10"/></symbol>
+<symbol id="i-bag" viewBox="0 0 24 24"><path d="M5 8h14v12H5zM9 8V4h6v4"/></symbol><symbol id="i-legs" viewBox="0 0 24 24"><path d="M3 12h18M6 8l-3 4 3 4M18 8l3 4-3 4"/></symbol><symbol id="i-fast" viewBox="0 0 24 24"><path d="M4 6l7 6-7 6M12 6l7 6-7 6"/></symbol>
+</defs></svg>
+<script src="app.js?v=52"></script>
+</body>
+</html>
