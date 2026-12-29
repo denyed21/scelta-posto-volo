@@ -247,7 +247,7 @@ function painter(cv, arr) { const c = cv.getContext('2d'); let last = -1; const 
    the others: 0 = the chosen seat, 1 = the whole cabin, below 0 = towards the window */
 const look = (() => {
   const N = 241, sets = {}, cab = $('#cab'), cv = $('#look'), V = L('view'), rest = $('#rest'), sea = $('#v-win'), g = $('#grab'), CK = 2.05;
-  let pos = 0, goal = 0, turn = 0, px = null, mir = false, win = true, fx = .5, paint = () => false;
+  let up = null; /* the sea lighting up */ let pos = 0, goal = 0, turn = 0, px = null, mir = false, win = true, fx = .5, paint = () => false;
   const load = m => { if (sets[m]) return sets[m]; const a = [], order = []; for (const st of [16, 4, 2]) for (let i = 0; i < N; i += st) if (!order.includes(i) && (i % 2 === 0 || i < 25 || i > 215)) order.push(i);   // all of them where the head starts and stops, every second one where it turns fast
     let k = 0; const next = () => { if (k >= order.length) return; const i = order[k++], im = new Image(); im.onload = () => { if (V.classList.contains('on')) draw(); next(); }; im.onerror = next; im.src = `media/look${m ? '_m' : ''}/${String(i).padStart(3, '0')}.jpg`; a[i] = im; };
     for (let n = 0; n < 6; n++) next(); return sets[m] = painter(cv, a); };
@@ -259,7 +259,7 @@ const look = (() => {
     else { const m = mid(v); x = m.x * 1536 + m.s * ('BE'.includes(letter()) ? 999 : 759); y = m.y * 864 + m.s * 345.6; pitch = m.s * 243; }
     return { x: mir ? 1536 - x : x, y, pitch }; };
   const draw = () => {
-    if (win) { const n = 2 * Math.round(pos * (N - 1) / 2), ok = paint(n); rest.firstElementChild.style.opacity = ok && n ? 0 : 1; sea.style.transitionDuration = n ? '.12s' : '.4s'; sea.style.opacity = n ? 0 : 1; cab.style.transform = 'none'; cab.style.opacity = n === N - 1 ? 1 : 0; }
+    if (win) { const n = 2 * Math.round(pos * (N - 1) / 2), ok = paint(n); rest.firstElementChild.style.opacity = ok && n ? 0 : 1; if (n && up) { up.cancel(); up = null; sea.style.transitionDuration = '0s'; } else sea.style.transitionDuration = n ? '.12s' : '.4s'; sea.style.opacity = n ? 0 : 1; cab.style.transform = 'none'; cab.style.opacity = n === N - 1 ? 1 : 0; }
     else { const m = mid(pos); cab.style.transform = `translate(${m.x * 100}%,${m.y * 100}%) scale(${m.s})`; cab.style.opacity = 1; }
     g.setAttribute('aria-valuenow', Math.round(pos * 100));
   };
@@ -280,7 +280,7 @@ const look = (() => {
   let later; addEventListener('resize', () => { if (!goal && !turn && !busy) set(near()); clearTimeout(later); later = setTimeout(prep, 400); });
   const prep = () => { const m = flip() ? '_m' : ''; if (atWindow()) load(flip()); tunnel && tunnel.prep(flip(), atWindow(), atWindow() ? rim() : 0); $$('#rest img,#cab,#v-win').forEach(e => { const u = e.dataset.src.replace('*', m); if (e.getAttribute('src') !== u) e.src = u; }); };
   /* the move ends on the still picture: the sea comes alive on it slowly, it does not cut in */
-  const wake = () => { sea.getAnimations().forEach(a => a.cancel()); if (win) sea.animate([{ opacity: 0 }, { opacity: 0, offset: .12 }, { opacity: +sea.style.opacity }], { duration: 1500, easing: 'ease-in-out' }); };
+  const wake = () => { sea.getAnimations().forEach(a => a.cancel()); up = win ? sea.animate([{ opacity: 0 }, { opacity: 0, offset: .12 }, { opacity: +sea.style.opacity }], { duration: 1500, easing: 'ease-in-out' }) : null; if (up) { const a = up; a.onfinish = () => { if (up === a) up = null; }; } };
   return { to, set, prep, wake, mid, get fx() { return fx; }, get near() { return near(); }, seatX: v => { const i = Math.min(T.length - 2, Math.max(0, Math.floor(v * 12))), k = v * 12 - i; return lerp(T[i][1], T[i + 1][1], k) / 1920; }, get win() { return win; }, get pos() { return pos; }, get goal() { return goal; }, get pics() { return paint.arr; },
     seat() { mir = flip(); win = atWindow(); fx = { B: .651, E: .651, C: .495, D: .495 }[letter()] || .5; V.classList.toggle('mir', mir); V.classList.toggle('mid', !win); prep(); if (win) { paint = load(mir); paint.reset(); } goal = 0; mark(); tabs[0].textContent = win ? 'Finestrino' : 'Posto'; set(0); },
     row, ready: () => Promise.race([wait(4000), (async () => { while (!(win ? paint(N - 1) : cab.complete && cab.naturalWidth)) await wait(40); })()]) };
