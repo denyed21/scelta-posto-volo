@@ -8,7 +8,7 @@
 <meta name="description" content="Progetto personale dimostrativo, non affiliato a Ryanair. Nessuna prenotazione reale.">
 <link rel="icon" href="media/harp.svg">
 <link rel="stylesheet" href="fonts/fonts.css">
-<link rel="stylesheet" href="style.css?v=57">
+<link rel="stylesheet" href="style.css?v=58">
 </head>
 <body data-screen="hero">
 
@@ -83,7 +83,7 @@
 <section class="screen" data-for="view">
   <div class="side" id="side" role="group" aria-label="Cosa guardare"><button data-v="0" aria-pressed="true">Finestrino</button><button data-v="1" aria-pressed="false">Corridoio</button></div>
   <div class="foot">
-    <button class="thumb" id="toSpin"><img src="media/spin/000.webp" alt=""><span>La poltrona<small><svg><use href="#i-rot"/></svg>360°</small></span></button>
+    <button class="thumb" id="toSpin"><img src="media/seat.webp" alt=""><span>La poltrona<small><svg><use href="#i-rot"/></svg>360°</small></span></button>
     <div class="info"><b data-t="zone"></b><small data-t="where"></small></div>
     <div class="sum line"><small>Totale</small><b data-t="total"></b></div>
     <button class="cta" id="viewOk">Continua<svg><use href="#i-arrow"/></svg></button>
@@ -91,7 +91,7 @@
 </section>
 
 <div class="spin" id="spin" role="dialog" aria-label="La poltrona a 360 gradi" aria-hidden="true">
-  <canvas id="turn" width="1600" height="900" tabindex="0" role="slider" aria-label="Ruota la poltrona" aria-valuemin="0" aria-valuemax="359" aria-valuenow="0"></canvas>
+  <canvas id="turn" width="2560" height="1440" tabindex="0" role="slider" aria-label="Ruota la poltrona" aria-valuemin="0" aria-valuemax="359" aria-valuenow="0"></canvas>
   <div class="feat"><small data-t="rows"></small><h2 data-t="zone"></h2><ul id="feats"></ul></div>
   <div class="dial"><svg viewBox="0 0 200 200" id="dial"></svg><b>360°</b><small>Vista interattiva</small></div>
   <p class="hint"><svg><use href="#i-rot"/></svg>Trascina per ruotare</p>
@@ -109,7 +109,7 @@
         <div class="tt"><div><b data-t="dep"></b><small>Milano Bergamo</small></div><div class="leg"><i><svg><use href="#i-plane"/></svg></i><small data-t="dur"></small></div><div><b data-t="arr"></b><small>Dublino T1</small></div></div>
       </div>
       <div class="tr">
-        <div class="who"><img src="media/spin/000.webp" alt=""><div><small data-t="rows"></small><b data-t="zone"></b><small class="g" data-t="pos"></small></div><span><svg><use href="#i-user"/></svg>1 adulto</span></div>
+        <div class="who"><img src="media/seat.webp" alt=""><div><small data-t="rows"></small><b data-t="zone"></b><small class="g" data-t="pos"></small></div><span><svg><use href="#i-user"/></svg>1 adulto</span></div>
         <div class="name"><label class="sr" for="nm">Nome e cognome</label><input id="nm" autocomplete="off" placeholder="Nome e cognome" maxlength="40"><b id="nmout"></b><span>Posto <strong data-t="sid"></strong></span></div>
         <small class="g priv">Il nome resta solo sul tuo dispositivo</small>
         <div class="tot"><span>Totale</span><b data-t="total"></b></div>
@@ -137,6 +137,6 @@
 <symbol id="i-ck" viewBox="0 0 24 24"><path d="M5 12l5 5 9-10"/></symbol>
 <symbol id="i-bag" viewBox="0 0 24 24"><path d="M5 8h14v12H5zM9 8V4h6v4"/></symbol><symbol id="i-legs" viewBox="0 0 24 24"><path d="M3 12h18M6 8l-3 4 3 4M18 8l3 4-3 4"/></symbol><symbol id="i-fast" viewBox="0 0 24 24"><path d="M4 6l7 6-7 6M12 6l7 6-7 6"/></symbol>
 </defs></svg>
-<script src="app.js?v=57"></script>
+<script src="app.js?v=58"></script>
 </body>
 </html>
