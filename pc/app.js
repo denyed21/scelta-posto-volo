@@ -103,17 +103,26 @@ async function move(to, fn) {
   if (busy) return; busy = true; settle(); closePops(); setFlat(false); B.classList.add('moving');
   try { await fn(); } finally { screen(to); B.classList.remove('moving'); busy = false; skip = null; }
 }
-/* over http the clips are held in memory, so they always rewind */
-if (location.protocol.startsWith('http')) $$('.clip').forEach(v => fetch(v.src).then(r => { if (!r.ok) throw 0; return r.blob(); }).then(b => { v.src = URL.createObjectURL(b); }).catch(() => {}));
+/* a clip is asked for once and, over http, held in memory so it always rewinds. It is then started and stopped out of sight:
+   phones prepare the first picture only when a clip really plays, and that must not happen on the click */
+const clips = {};
+const clipReady = id => clips[id] || (clips[id] = (async () => {
+  const v = $('#c-' + id), u = `media/${id}.mp4`; let src = u;
+  if (location.protocol.startsWith('http')) for (let i = 0; i < 3 && src === u; i++) try { const r = await fetch(u, { priority: id === 'up' ? 'high' : 'low' }); if (!r.ok) throw 0; src = URL.createObjectURL(await r.blob()); } catch { await wait(500); }
+  v.src = src; v.load();
+  try { await Promise.race([v.play(), wait(1500)]); } catch {}
+  if (!v.dataset.live) { v.pause(); v.currentTime = 0; } v.ok = 1; })());
 /* plays a camera clip over the world, then lands on the layer underneath */
 async function clip(id, rate, land, fade = 160) {
   const v = $('#c-' + id);
-  if (calm || v.error) { land(); return; }
-  v.pause(); if (v.currentTime) v.currentTime = 0; v.playbackRate = rate;
-  for (let i = 0; i < 160 && !v.error && (v.readyState < 2 || v.seeking); i++) await wait(25);
-  if (v.readyState < 2) { land(); return; }
-  await v.play().catch(() => {});
-  await v.animate([{ opacity: 0 }, { opacity: 1 }], { duration: fade, fill: 'forwards' }).finished;
+  if (calm) { land(); return; }
+  await Promise.race([clipReady(id), wait(1200)]);
+  if (!v.ok || v.error) { land(); return; }
+  v.dataset.live = 1; v.pause(); if (v.currentTime) v.currentTime = 0; v.playbackRate = rate;
+  /* a phone that saves battery may refuse to play: go straight to the end, never stand still */
+  const goes = await Promise.race([v.play().then(() => 1, () => 0), wait(900)]);
+  if (!goes || v.readyState < 2) { v.pause(); land(); return; }
+  await v.animate([{ opacity: 0 }, { opacity: 1 }], { duration: fade, fill: 'forwards' }).finished; $('#v-hero').pause();
   await new Promise(done => { skip = done; const t = setTimeout(done, v.duration / rate * 1000 + 3000);
     const tick = () => { if (v.ended || v.currentTime >= v.duration - .06) { clearTimeout(t); done(); } else requestAnimationFrame(tick); }; tick(); });
   land(); await wait(40);
@@ -123,7 +132,7 @@ async function clip(id, rate, land, fade = 160) {
    the whole aircraft and the three close-ups are the same picture at different sizes, so the zoom never changes image.
    pose: the point (ux,uy) of the aircraft sits on the screen at (px,py), s times larger, turned by a */
 const plane = (() => {
-  const cv = $('#plane'), c = cv.getContext('2d', { alpha: false }), pic = u => { const i = new Image(); i.onload = () => createImageBitmap(i).catch(() => i).then(b => { i.pic = b; i.ok = 1; warm(i); draw(); }); i.src = u; return i; };
+  const cv = $('#plane'), c = cv.getContext('2d', { alpha: false }), pic = u => { const i = new Image(); i.onload = () => createImageBitmap(i).catch(() => i).then(b => { i.pic = b; i.ok = 1; warm(i); draw(); }); i.fetchPriority = u.includes(`zone`) && !u.includes(`zone${S.z}`) ? 'low' : 'high'; i.src = u; return i; };
   /* a first tiny draw puts the picture on the graphics card, so the zoom does not stop to load it */
   const warm = i => { c.setTransform(1, 0, 0, 1, 0, 0); c.drawImage(i.pic, 0, 0, 2, 2); };
   const top = pic('media/top2.jpg'), part = [0, 1, 2].map(z => pic(`media/zone${z}b.jpg`)), lid = pic('media/roof.webp');
@@ -234,7 +243,12 @@ async function dive(back) {
 
 const glide = (a, b, ms) => run(ms, t => setPan(lerp(a, b, ease(t))));
 const slide = (a, b, ms) => calm ? (plane.open = b) : run(ms, t => { plane.open = lerp(a, b, ease(t)); });
-const toEnv = () => move('env', async () => { await plane.ready(); $('#tints').style.opacity = 0; let roof;
+/* the click leaves only when everything it shows is here; until then the page stays still and the button turns */
+let held = false;
+const toEnv = async () => { if (busy || held) return; const b = $('#toEnv'), here = Promise.all([plane.ready(), calm || clipReady('up')]).then(() => 1);
+  if (!await Promise.race([here, wait(60)])) { held = true; b.classList.add('hold'); b.setAttribute('aria-busy', true); await Promise.race([here, wait(6000)]); held = false; b.classList.remove('hold'); b.removeAttribute('aria-busy'); }
+  if (S.screen === 'hero') await rise(); };
+const rise = () => move('env', async () => { await plane.ready(); $('#tints').style.opacity = 0; let roof;
   await Promise.all([glide(0, panFor('env'), 2600), clip('up', 1.15, () => { plane.set(plane.home); plane.open = 0; show('top'); roof = slide(0, 1, 1500); })]);
   await roof; $('#tints').style.opacity = ''; });
 const toHero = () => move('hero', async () => { $('#tints').style.opacity = 0; await slide(1, 0, 1000); await Promise.all([glide(pan, 0, 2200), clip('up_r', 1.3, () => { $('#v-hero').currentTime = 0; show('hero'); })]); plane.open = 1; $('#tints').style.opacity = ''; });
@@ -248,7 +262,7 @@ const outView = to => move(to, async () => {
 const toTicket = () => { plane.set(plane.at(S.z)); show('top'); closePops(); setFlat(false); screen('ticket'); };
 
 /* ---------- frame scrubbing ---------- */
-function frames(dir, n) { const a = []; let i = 0; const next = () => { if (i >= n) return; const im = new Image(); im.src = `media/${dir}/${String(i).padStart(3, '0')}.jpg`; a[i++] = im; im.onload = im.onerror = next; }; for (let k = 0; k < 6; k++) next(); return a; }
+function frames(dir, n, a = []) { let i = 0; const next = () => { if (i >= n) return; const im = new Image(); im.src = `media/${dir}/${String(i).padStart(3, '0')}.jpg`; a[i++] = im; im.onload = im.onerror = next; }; for (let k = 0; k < 6; k++) next(); return a; }
 function painter(cv, arr) { const c = cv.getContext('2d'); let last = -1; const p = i => { if (i === last) return true; let j = i; while (j > 0 && !(arr[j] && arr[j].complete && arr[j].naturalWidth)) j--; const im = arr[j]; if (im && im.complete && im.naturalWidth) { c.drawImage(im, 0, 0, cv.width, cv.height); last = j === i ? i : -1; return true; } return false; }; p.reset = () => last = -1; p.arr = arr; return p; }
 
 /* look around the cabin.
@@ -305,7 +319,7 @@ const look = (() => {
 
 /* 360 seat */
 const turn = (() => {
-  const N = 132, F = frames('spin', N), cv = $('#turn'), paint = painter(cv, F); let a = 0, v = 0, px = null, raf = 0, on = false;
+  const N = 132, F = [], cv = $('#turn'), paint = painter(cv, F), load = () => { if (!F.length) frames('spin', N, F); }; let a = 0, v = 0, px = null, raf = 0, on = false;
   $('#dial').innerHTML = Array.from({ length: 72 }, (_, i) => `<path d="M100 ${i % 18 ? 9 : 5}V${i % 18 ? 15 : 17}" transform="rotate(${i * 5} 100 100)" stroke-opacity=".6"/>`).join('') + '<g id="knob"><circle cx="100" cy="12" r="6" fill="#f1c933" stroke="none"/></g>';
   const draw = () => { const k = ((a % 1) + 1) % 1; paint(Math.floor(k * N) % N); $('#knob').setAttribute('transform', `rotate(${k * 360} 100 100)`); cv.setAttribute('aria-valuenow', Math.round(k * 360)); };
   const loop = () => { if (px === null) { a += v; v *= .945; if (Math.abs(v) < .00008) v = 0; } draw(); raf = on ? requestAnimationFrame(loop) : 0; };
@@ -313,7 +327,7 @@ const turn = (() => {
   cv.addEventListener('pointermove', e => { if (px === null) return; const d = (e.clientX - px) / innerWidth * -1.15; a += d; v = v * .5 + d * .5; px = e.clientX; });
   ['pointerup', 'pointercancel'].forEach(t => cv.addEventListener(t, () => px = null));
   cv.addEventListener('keydown', e => { const d = { ArrowLeft: .012, ArrowRight: -.012 }[e.key]; if (d) v = d; });
-  return { open() { on = true; a = calm ? 0 : -.1; v = calm ? 0 : .0055; if (!raf) loop(); $('#spin').classList.add('on'); $('#spin').setAttribute('aria-hidden', false); cv.focus({ preventScroll: true }); }, close() { on = false; $('#spin').classList.remove('on'); $('#spin').setAttribute('aria-hidden', true); $('#toSpin').focus(); }, get on() { return on; } };
+  return { load, open() { load(); on = true; a = calm ? 0 : -.1; v = calm ? 0 : .0055; if (!raf) loop(); $('#spin').classList.add('on'); $('#spin').setAttribute('aria-hidden', false); cv.focus({ preventScroll: true }); }, close() { on = false; $('#spin').classList.remove('on'); $('#spin').setAttribute('aria-hidden', true); $('#toSpin').focus(); }, get on() { return on; } };
 })();
 
 /* ---------- controls ---------- */
@@ -357,6 +371,12 @@ $('#prt').onclick = () => print();
 $('#again').onclick = () => { unpay(); $('#nm').value = ''; plane.set(plane.home); zone(0); show('hero'); screen('hero'); };
 
 addEventListener('resize', placeCards);
-fit(); buildSeats(); render(); look.prep(); screen('hero');
+fit(); buildSeats(); render(); screen('hero');
+/* in the order it is needed: first the take-off and the aircraft, then the cabin, last the way back and the 360 seat. Nothing new is asked for during a move */
+(async () => { const free = async () => { while (busy) await wait(150); };
+  await Promise.race([Promise.all([plane.ready(), calm || clipReady('up')]), wait(12000)]);
+  const vh = $('#v-hero'); vh.src = 'media/hero.mp4'; if (S.screen === 'hero' && !busy) vh.play().catch(() => {});   // until here the still picture stands in for it
+  await free(); look.prep();
+  await wait(2500); await free(); if (!calm) await Promise.race([clipReady('up_r'), wait(12000)]); await free(); turn.load(); })();
 window.__site = { S, tunnel, look, turn, plane, dive, zoom };
 })();

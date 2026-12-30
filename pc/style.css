@@ -71,6 +71,8 @@ body:not([data-screen=hero]) .steps,.moving .steps{opacity:0;pointer-events:none
 .cta{height:60px;padding:0 28px;border-radius:99px;background:#fff;color:var(--ink);display:flex;align-items:center;gap:18px;font-weight:500;font-size:17px;white-space:nowrap;transition:background .3s,transform .3s var(--ease)}
 .cta svg:last-child{transition:transform .3s var(--ease)}.cta:hover{background:var(--yellow)}.cta:hover svg:last-child{transform:translateX(5px)}.cta:active{transform:scale(.97)}
 .cta .pre{margin-right:-6px}
+/* the take-off is still arriving: the button says so, the page stays as it is */
+.cta.hold{pointer-events:none}.cta.hold svg{visibility:hidden}.cta.hold::after{content:"";width:18px;height:18px;margin-left:-37px;border-radius:50%;border:2px solid currentColor;border-top-color:transparent;animation:hold .7s linear infinite}@keyframes hold{to{transform:rotate(1turn)}}
 .link{position:absolute;left:50%;bottom:clamp(16px,3vh,32px);transform:translateX(-50%);display:flex;gap:8px;align-items:center;font-size:14px;font-weight:500}
 .link .chev{transition:transform .3s}.link[aria-expanded=true] .chev{transform:rotate(180deg)}
 .pop{position:absolute;left:50%;bottom:calc(clamp(16px,3vh,32px) + 34px);transform:translateX(-50%);width:min(440px,92vw);padding:8px;border-radius:20px;background:rgba(13,18,30,.94);border:1px solid rgba(255,255,255,.16);z-index:9;animation:up .3s var(--ease)}
