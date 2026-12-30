@@ -151,7 +151,7 @@ const plane = (() => {
   /* wide window: the canvas is the whole scene. narrow one: the canvas is the window, at the real points of the screen, and the slide is part of the drawing */
   let P = null, dirty = false;
   const size = () => { const W = worldW(), d = Math.min(devicePixelRatio, 3), port = slides.matches; P = port ? { f: W * d / 1536, W, d, iw: innerWidth } : null;
-    const w = port ? Math.round(innerWidth * d) : Math.min(2560, Math.round(W * Math.min(devicePixelRatio, 2))), h = Math.round(port ? W * 9 / 16 * d : w * 9 / 16); if (cv.width !== w || cv.height !== h) { cv.width = w; cv.height = h; } draw(); };
+    const w = port ? Math.round(innerWidth * d) : Math.min(3200, Math.round(W * Math.min(devicePixelRatio, 2))), h = Math.round(port ? W * 9 / 16 * d : w * 9 / 16); if (cv.width !== w || cv.height !== h) { cv.width = w; cv.height = h; } draw(); };
   const touch = () => { if (dirty) return; dirty = true; queueMicrotask(() => { if (dirty && P && L('top').classList.contains('on')) draw(); dirty = false; }); };
   function draw() {
     dirty = false; if (!top.ok || !cv.width) return; const f = P ? P.f : cv.width / 1536;
@@ -196,17 +196,17 @@ const tunnel = (() => {
   const size = () => { const w = Math.min(1920, Math.round(worldW() * Math.min(devicePixelRatio, 1.5))), h = Math.round(w * 9 / 16); if (cv.width === w) return; cv.width = w; cv.height = h;
     gl.bindTexture(gl.TEXTURE_2D, one.t); gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA8, w, h, 0, gl.RGBA, gl.UNSIGNED_BYTE, null); for (const k of [gl.TEXTURE_MIN_FILTER, gl.TEXTURE_MAG_FILTER]) gl.texParameteri(gl.TEXTURE_2D, k, gl.LINEAR); wrap(gl.MIRRORED_REPEAT); gl.bindFramebuffer(gl.FRAMEBUFFER, one.f); gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, one.t, 0); };
   /* pictures: fetched and unpacked off the main thread, sent to the card one at a time and never while a camera is moving */
-  const tex = new Map(), jobs = new Set(); let want = [], hurry = false;
-  const load = async ([key, w]) => { const r = await fetch(`media/${key}`); if (!r.ok) throw 0; const b = await createImageBitmap(await r.blob(), { resizeWidth: w, resizeQuality: 'medium' });
+  const tex = new Map(), jobs = new Set(); let want = [], hurry = false, hd = '';
+  const load = async ([key, w]) => { const r = await fetch(`media/${key}`); if (!r.ok) throw 0; const b = await createImageBitmap(await r.blob(), { resizeWidth: w, resizeQuality: 'medium' }), b0 = b.width / b.height;
     while (busy && !hurry) await wait(60);
-    await new Promise(requestAnimationFrame); const t = gl.createTexture(); gl.bindTexture(gl.TEXTURE_2D, t); gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, b); b.close(); gl.generateMipmap(gl.TEXTURE_2D);
+    await new Promise(requestAnimationFrame); const t = gl.createTexture(); gl.bindTexture(gl.TEXTURE_2D, t); gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, b); b.close(); t.wide = b0 > 2; gl.generateMipmap(gl.TEXTURE_2D);
     gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR); wrap(gl.CLAMP_TO_EDGE); tex.set(key, t); };
   const pump = () => want.forEach(x => { if (tex.has(x[0]) || jobs.has(x[0]) || x.bad > 3) return; jobs.add(x[0]); load(x).catch(() => { x.bad = (x.bad || 0) + 1; }).finally(() => { jobs.delete(x[0]); pump(); }); });
   /* the picture the page rests on when the camera has arrived */
   const view = (m, win, v0) => { const s = m ? '_m' : '', n = Math.round(v0 * 240); return !win ? `cabin${s}.jpg` : n ? `look${s}/${String(n).padStart(3, '0')}.jpg` : `window${s}.jpg`; };
   const put = (P, box, key, o = {}) => { const t = key && tex.get(key), u = quad.u; if (key && !t) return; if (t) gl.bindTexture(gl.TEXTURE_2D, t); gl.uniform4f(u.B, ...box); gl.uniform4f(u.P, ...P); gl.uniform1f(u.A, o.a ?? 1); gl.uniform4f(u.C, ...(o.fill || [0, 0, 0, 0])); gl.uniform3f(u.D, ...(o.part || [0, 0, 1])); gl.uniform4f(u.O, ...(o.hole || [0, 0, 0, 0])); gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4); };
   return { size, cv, view, get left() { return want.filter(x => !tex.has(x[0])).length; },
-    prep(m, win, v0) { const k = view(m, win, v0); want = [['top2.jpg', 2560], ...[0, 1, 2].map(z => [`zone${z}b.jpg`, 2720]), [k, k[0] === 'l' ? 1920 : innerWidth < 760 ? 2560 : 3840]];
+    prep(m, win, v0) { const k = view(m, win, v0); want = [['top2.jpg', 2560], ...[0, 1, 2].map(z => [`zone${z}b.jpg`, 2720]), [k, k[0] === 'l' ? 1920 : innerWidth < 760 ? 2560 : 3840]]; hd = win ? '' : `cabhd${m ? '_m' : ''}.jpg`; if (hd) want.push([hd, innerWidth < 760 ? 2048 : 2560]);
       for (const [k, t] of tex) if (!want.some(x => x[0] === k)) { gl.deleteTexture(t); tex.delete(k); } pump(); },
     ready: async () => { hurry = true; await Promise.race([wait(5000), (async () => { while (want.some(x => !tex.has(x[0]) && !(x.bad > 3))) await wait(20); })()]); hurry = false; },
     /* map: size, left, top, dim. seat: size, left, top, a, hole. U, V: the two ends of the trail, n: its samples */
@@ -217,6 +217,7 @@ const tunnel = (() => {
         if (map.dim > .01) { const [a, b] = TINT[S.z], l = TINT[2][0], e = TINT[0][1], k = { fill: [6 / 255, 10 / 255, 20 / 255, .5 * map.dim] }; if (a > l + 1) put(P, [l, 308, a - l, 200], '', k); if (b < e - 1) put(P, [b, 308, e - b, 200], '', k); } }
       /* past its edges the wall and the seat go on in their own colour, into the dark: it only shows for an instant, in the trail */
       if (seat.a > 0) put(mir ? [-seat.g, seat.g, 1536 * (1 - seat.x), 864 * seat.y] : [seat.g, seat.g, 1536 * seat.x, 864 * seat.y], [-1536, -864, 4608, 2592], key, { a: seat.a, part: [-1, -1, 3], hole: seat.hole });
+      if (hd && seat.a >= 1 && !seat.hole) put(mir ? [-seat.g, seat.g, 1536 * (1 - seat.x), 864 * seat.y] : [seat.g, seat.g, 1536 * seat.x, 864 * seat.y], tex.get(hd)?.wide ? [364, 276.4, 1024, 432] : [583.6, 276.4, 583.6, 432], hd);
       gl.bindFramebuffer(gl.FRAMEBUFFER, null); gl.useProgram(trail.p); gl.bindTexture(gl.TEXTURE_2D, one.t); gl.uniform3f(trail.u.U, ...U); gl.uniform3f(trail.u.V, ...V); gl.uniform1i(trail.u.N, n); gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4); } };
 })();
 /* aircraft or zone <-> chosen seat */
@@ -287,14 +288,15 @@ const look = (() => {
     else { const m = mid(v); x = m.x * 1536 + m.s * ('BE'.includes(letter()) ? 999 : 759); y = m.y * 864 + m.s * 345.6; pitch = m.s * 243; }
     return { x: mir ? 1536 - x : x, y, pitch }; };
   /* phones: the finer picture of the seat, laid on the same place. By the window it is there only when the head is still, elsewhere it follows the camera */
-  const near1 = $('#near'), cabhd = $('#cabhd'), there = e => e.complete && e.naturalWidth > 0, HX = 1459 / 3840, HY = 691 / 2160;
-  const fine = () => { if (!slides.matches) return; const on = win && !turn && Math.round(pos * (N - 1)) === 144 && there(near1);
+  const near1 = $('#near'), cabhd = $('#cabhd'), there = e => e.complete && e.naturalWidth > 0, HY = 691 / 2160, HX = () => cabhd.naturalWidth > 4000 ? 910 / 3840 : 1459 / 3840;   // the wide band, or the part of it a phone can see
+  const fine = () => { const on = slides.matches && win && !turn && Math.round(pos * (N - 1)) === 144 && there(near1);
     near1.style.transition = on ? 'opacity .3s' : 'none'; near1.style.opacity = on ? 1 : 0;
-    if (win) { cabhd.style.opacity = 0; return; } const m = mid(pos); cabhd.style.transform = `translate(${(m.x + m.s * HX) * 100}cqw,${(m.y + m.s * HY) * 100}cqh) scale(${m.s})`; cabhd.style.opacity = there(cabhd) ? Math.min(1, (m.s - 1) * 4) : 0; };
-  near1.onload = cabhd.onload = () => fine();
+    if (win) { cabhd.style.opacity = 0; return; } const m = mid(pos); cabhd.style.width = (cabhd.naturalWidth > 4000 ? 200 / 3 : 37.9948) + '%'; cabhd.style.transform = `translate(${(m.x + m.s * HX()) * 100}cqw,${(m.y + m.s * HY) * 100}cqh) scale(${m.s})`; cabhd.style.transition = soft ? 'opacity .25s' : 'none'; cabhd.style.opacity = there(cabhd) && !late ? Math.min(1, (m.s - 1) * 4) : 0; };
+  let late = false, soft = false, lateT = 0; const arrive = () => { clearTimeout(lateT); lateT = setTimeout(() => { late = false; soft = true; fine(); soft = false; }, 320); };
+  near1.onload = () => fine(); cabhd.onload = () => { const f = () => fine(); cabhd.decode().then(f, f); };
   const draw = () => { fine();
-    if (win) { const n = Math.round(pos * (N - 1)), ok = paint(n); rest.firstElementChild.style.opacity = ok && n ? 0 : 1; if (n && up) { up.cancel(); up = null; sea.style.transitionDuration = '0s'; } else sea.style.transitionDuration = n ? '.12s' : '.4s'; sea.style.opacity = n ? 0 : 1; cab.style.transform = 'none'; cab.style.opacity = n === N - 1 ? 1 : 0; }
-    else { const m = mid(pos); cab.style.transform = `translate(${m.x * 100}%,${m.y * 100}%) scale(${m.s})`; cab.style.opacity = 1; }
+    if (win) { const n = Math.round(pos * (N - 1)), ok = paint(n); rest.firstElementChild.style.opacity = ok && n ? 0 : 1; if (n && up) { up.cancel(); up = null; sea.style.transitionDuration = '0s'; } else sea.style.transitionDuration = n ? '.12s' : '.4s'; sea.style.opacity = n ? 0 : 1; cab.style.transform = 'none'; cab.style.transition = n === N - 1 ? 'opacity .35s' : 'opacity .1s'; cab.style.opacity = n === N - 1 ? 1 : 0; }
+    else { const m = mid(pos); cab.style.transform = `translate(${m.x * 100}%,${m.y * 100}%) scale(${m.s})`; cab.style.transition = 'none'; cab.style.opacity = 1; }
     g.setAttribute('aria-valuenow', Math.round(pos * 100));
   };
   const tabs = $$('#side button'), mark = () => tabs.forEach(b => b.setAttribute('aria-pressed', +b.dataset.v === goal));
@@ -312,11 +314,11 @@ const look = (() => {
   g.addEventListener('keydown', e => { const d = { ArrowLeft: 1, ArrowRight: -1 }[e.key]; if (d) to(way() * d > 0 ? 1 : 0); });
   const set = v => { pos = v; draw(); }, near = () => win ? rim() : 0;
   let later; addEventListener('resize', () => { if (!goal && !turn && !busy) set(near()); clearTimeout(later); later = setTimeout(prep, 400); });
-  const prep = () => { const m = flip() ? '_m' : ''; if (atWindow()) load(flip()); tunnel && tunnel.prep(flip(), atWindow(), atWindow() ? rim() : 0); $$('#rest img,#cab,#v-win' + (slides.matches ? atWindow() ? ',#near' : ',#cabhd' : '')).forEach(e => { const u = e.dataset.src.replace('*', m); if (e.getAttribute('src') !== u) e.src = u; }); };
+  const prep = () => { const m = flip() ? '_m' : ''; if (atWindow()) load(flip()); tunnel && tunnel.prep(flip(), atWindow(), atWindow() ? rim() : 0); $$('#rest img,#cab,#v-win' + (atWindow() ? slides.matches ? ',#near' : '' : ',#cabhd')).forEach(e => { const u = e.dataset.src.replace('*', m); if (e.getAttribute('src') !== u) e.src = u; }); };
   /* the move ends on the still picture: the sea comes alive on it slowly, it does not cut in */
-  const wake = () => { sea.getAnimations().forEach(a => a.cancel()); up = win ? sea.animate([{ opacity: 0 }, { opacity: 0, offset: .12 }, { opacity: +sea.style.opacity }], { duration: 1500, easing: 'ease-in-out' }) : null; if (up) { const a = up; a.onfinish = () => { if (up === a) up = null; }; } };
+  const wake = () => { arrive(); sea.getAnimations().forEach(a => a.cancel()); up = win ? sea.animate([{ opacity: 0 }, { opacity: 0, offset: .12 }, { opacity: +sea.style.opacity }], { duration: 1500, easing: 'ease-in-out' }) : null; if (up) { const a = up; a.onfinish = () => { if (up === a) up = null; }; } };
   return { to, set, prep, wake, mid, get fx() { return fx; }, get near() { return near(); }, seatX: v => { const i = Math.min(T.length - 2, Math.max(0, Math.floor(v * 12))), k = v * 12 - i; return lerp(T[i][1], T[i + 1][1], k) / 1920; }, get win() { return win; }, get pos() { return pos; }, get goal() { return goal; }, get pics() { return paint.arr; },
-    seat() { mir = flip(); win = atWindow(); fx = { B: .651, E: .651, C: .495, D: .495 }[letter()] || .5; V.classList.toggle('mir', mir); V.classList.toggle('mid', !win); prep(); if (win) { paint = load(mir); paint.reset(); } goal = 0; mark(); tabs[0].textContent = win ? 'Finestrino' : 'Posto'; set(0); },
+    seat() { late = true; clearTimeout(lateT); mir = flip(); win = atWindow(); fx = { B: .651, E: .651, C: .495, D: .495 }[letter()] || .5; V.classList.toggle('mir', mir); V.classList.toggle('mid', !win); prep(); if (win) { paint = load(mir); paint.reset(); } goal = 0; mark(); tabs[0].textContent = win ? 'Finestrino' : 'Posto'; set(0); },
     row, ready: () => Promise.race([wait(4000), (async () => { while (!(win ? paint(N - 1) : cab.complete && cab.naturalWidth)) await wait(40); })()]) };
 })();
 
