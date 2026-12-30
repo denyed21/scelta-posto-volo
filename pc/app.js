@@ -3,6 +3,7 @@ for (const C of [HTMLImageElement, HTMLMediaElement]) { const d = Object.getOwnP
 const F0 = window.fetch; window.fetch = (u, o) => F0(U[u] || u, o); })();
 (() => {
 const $ = s => document.querySelector(s), $$ = s => [...document.querySelectorAll(s)], B = document.body;
+const PHONE = false;   // the phone copy turns it on
 const calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
 const eur = n => n.toFixed(2).replace('.', ',') + ' €';
 const ico = i => `<svg><use href="#i-${i}"/></svg>`;
@@ -108,23 +109,25 @@ async function move(to, fn) {
 }
 /* a clip is asked for once and, over http, held in memory so it always rewinds. It is then started and stopped out of sight:
    phones prepare the first picture only when a clip really plays, and that must not happen on the click */
-const clips = {};
-const clipReady = id => clips[id] || (clips[id] = (async () => {
-  const v = $('#c-' + id), u = `media/${id}.mp4`; let src = u;
-  if (location.protocol.startsWith('http')) for (let i = 0; i < 3 && src === u; i++) try { const r = await fetch(u, { priority: id === 'up' ? 'high' : 'low' }); if (!r.ok) throw 0; src = URL.createObjectURL(await r.blob()); } catch { await wait(500); }
-  v.src = src; v.load();
+const clips = {}, blobs = {}, cut = () => PHONE && slides.matches && innerWidth / worldW() <= .4 && S.z !== 2 ? 'p' : '';   // the cut for upright phones ends before the last zone
+const clipReady = id => { const p = cut(), k = id + p, old = clips[id]; if (old && old.k === k) return old; return clips[id] = Object.assign((async () => {
+  await old; const v = $('#c-' + id), u = p ? id === 'up' ? 'media/up_p.mp4' : 'media/up_rp.mp4' : `media/${id}.mp4`; let src = blobs[u] || u; v.ok = 0; v.dataset.live = '';
+  if (location.protocol.startsWith('http')) for (let i = 0; i < 3 && src === u; i++) try { const r = await fetch(u, { priority: id === 'up' ? 'high' : 'low' }); if (!r.ok) throw 0; src = blobs[u] = URL.createObjectURL(await r.blob()); } catch { await wait(500); }
+  v.src = src; v.classList.toggle('p', !!p); v.load();
   try { await Promise.race([v.play(), wait(1500)]); } catch {}
-  if (!v.dataset.live) { v.pause(); v.currentTime = 0; } v.ok = 1; })());
+  if (!v.dataset.live) { v.pause(); v.currentTime = 0; } v.ok = 1; })(), { k }); };
 /* plays a camera clip over the world, then lands on the layer underneath */
-async function clip(id, rate, land, fade = 160) {
-  const v = $('#c-' + id);
+async function clip(id, rate, arrive, fade = 160, to = null) {
+  const v = $('#c-' + id), q0 = pan; let side = null; if (PHONE) rate = 1;
+  const land = to === null ? arrive : () => { const x = side ? new DOMMatrix(getComputedStyle(v).transform).m41 - to + q0 : 0; setPan(to); if (side) side.cancel(); if (Math.abs(x) > 1) v.animate([{ transform: `translateX(${x}px)` }, { transform: 'none' }], { duration: 380, easing: 'ease-out' }); arrive(); };
   if (calm) { land(); return; }
   await Promise.race([clipReady(id), wait(1200)]);
   if (!v.ok || v.error) { land(); return; }
-  v.dataset.live = 1; v.pause(); if (v.currentTime) v.currentTime = 0; v.playbackRate = rate;
+  v.dataset.live = 1; v.pause(); if (v.currentTime) v.currentTime = 0; v.playbackRate = rate; if (PHONE) $('#v-hero').pause();
   /* a phone that saves battery may refuse to play: go straight to the end, never stand still */
   const goes = await Promise.race([v.play().then(() => 1, () => 0), wait(900)]);
   if (!goes || v.readyState < 2) { v.pause(); land(); return; }
+  if (to !== null && Math.abs(to - q0) > 1) side = v.animate(Array.from({ length: 41 }, (_, i) => ({ transform: `translateX(${(to - q0) * ease(i / 40)}px)` })), { duration: 2600, fill: 'forwards' });
   await v.animate([{ opacity: 0 }, { opacity: 1 }], { duration: fade, fill: 'forwards' }).finished; $('#v-hero').pause();
   await new Promise(done => { skip = done; const t = setTimeout(done, v.duration / rate * 1000 + 3000);
     const tick = () => { if (v.ended || v.currentTime >= v.duration - .06) { clearTimeout(t); done(); } else requestAnimationFrame(tick); }; tick(); });
@@ -135,7 +138,7 @@ async function clip(id, rate, land, fade = 160) {
    the whole aircraft and the three close-ups are the same picture at different sizes, so the zoom never changes image.
    pose: the point (ux,uy) of the aircraft sits on the screen at (px,py), s times larger, turned by a */
 const plane = (() => {
-  const cv = $('#plane'), c = cv.getContext('2d', { alpha: false }), pic = u => { const i = new Image(); i.onload = () => createImageBitmap(i).catch(() => i).then(b => { i.pic = b; i.ok = 1; warm(i); draw(); }); i.fetchPriority = u.includes(`zone`) && !u.includes(`zone${S.z}`) ? 'low' : 'high'; i.src = u; return i; };
+  const cv = $('#plane'), c = cv.getContext('2d', { alpha: false }), pic = u => { const i = new Image(); i.onload = () => createImageBitmap(i).catch(() => i).then(b => { i.pic = b; i.ok = 1; warm(i); if (i === lid && lidGL) lidGL.load(); draw(); }); i.fetchPriority = u.includes(`zone`) && !u.includes(`zone${S.z}`) ? 'low' : 'high'; i.src = u; return i; };
   /* a first tiny draw puts the picture on the graphics card, so the zoom does not stop to load it */
   const warm = i => { c.setTransform(1, 0, 0, 1, 0, 0); c.drawImage(i.pic, 0, 0, 2, 2); };
   const top = pic('media/top2.jpg'), part = [0, 1, 2].map(z => pic(`media/zone${z}b.jpg`)), lid = pic('media/roof.webp');
@@ -147,6 +150,29 @@ const plane = (() => {
       r.save(); r.beginPath(); r.rect(k < 0 ? 0 : x, 0, k < 0 ? x : w - x, h); r.clip(); r.drawImage(lid.pic, k * d, 0, w, h); r.restore();
       if (d > 1) { r.fillStyle = '#eef0f3'; r.fillRect(k < 0 ? x - 2.4 : x, 0, 2.4, h); r.fillStyle = 'rgba(40,46,58,.55)'; r.fillRect(k < 0 ? x - 5 : x + 2.4, 0, 2.6, h); } }
     r.globalCompositeOperation = 'destination-in'; r.drawImage(lid.pic, 0, 0, w, h); c.drawImage(rc, 0, 285, 1536, 250); }
+  /* phones: the aircraft stays drawn, only the roof moves over it, one small picture on the graphics card for each frame. Same roof as above, painted in the same order */
+  const lidGL = PHONE && (() => { const e = document.createElement('canvas'), g = e.getContext('webgl2', { antialias: false }); if (!g) return null;
+    const p = g.createProgram(), sh = (t, s) => { const o = g.createShader(t); g.shaderSource(o, '#version 300 es\nprecision highp float;' + s); g.compileShader(o); g.attachShader(p, o); };
+    sh(g.VERTEX_SHADER, 'uniform vec2 X;out vec2 q;void main(){vec2 v=vec2(gl_VertexID&1,gl_VertexID>>1);q=vec2(X.x+v.x*X.y,v.y);gl_Position=vec4(v.x*2.-1.,1.-v.y*2.,0,1);}');
+    sh(g.FRAGMENT_SHADER, `uniform sampler2D T;uniform float O,W;in vec2 q;out vec4 o;vec4 c;
+      void over(vec4 s){c=s+c*(1.-s.a);}
+      void shade(float s){if(s>=0.&&s<1.)over(vec4(0,0,0,s<.25?mix(.8,.42,s*4.):mix(.42,0.,(s-.25)/.75)));}
+      void seam(float s){if(s>0.&&s<=1.44)over(vec4(.933,.941,.953,1));if(s>1.44&&s<3.)over(vec4(.157,.18,.227,1)*.55);}
+      void main(){float d=O*606.,x=q.x,a=761.-d,b=761.+d,l=clamp((a-x)/W+.5,0.,1.),r=clamp((x-b)/W+.5,0.,1.);
+        vec4 L=texture(T,vec2((x+d)/1536.,q.y)),R=texture(T,vec2((x-d)/1536.,q.y)),M=texture(T,vec2(x/1536.,q.y));
+        c=vec4(4./255.,7./255.,14./255.,1)*.62*(1.-O)*(1.-l)*(1.-r);if(d<=.6){l=x<761.?1.:0.;r=1.-l;c=vec4(0);}
+        if(d>.6)shade((x-a)/46.);over(L*l);if(d>.6)seam(a-x);
+        if(d>.6)shade((b-x)/46.);over(R*r);if(d>.6)seam(x-b);
+        o=c*M.a;}`);
+    g.linkProgram(p); if (!g.getProgramParameter(p, g.LINK_STATUS)) return null;
+    e.id = 'lid'; cv.after(e); g.useProgram(p); g.bindVertexArray(g.createVertexArray()); const X = g.getUniformLocation(p, 'X'), O = g.getUniformLocation(p, 'O'), U = g.getUniformLocation(p, 'W'); let ok = 0;
+    const paint = () => { if (!ok) return; e.style.display = open < 1 ? 'block' : 'none'; if (open >= 1) return; const f = P ? P.f : cv.width / 1536, w = cv.width, h = Math.round(250 * f); if (e.width !== w || e.height !== h) { e.width = w; e.height = h; }
+      g.viewport(0, 0, w, h); g.uniform2f(X, P ? ((P.W - P.iw) / 2 - pan) * P.d / f : 0, w / f); g.uniform1f(U, 1 / f); g.uniform1f(O, open); g.drawArrays(g.TRIANGLE_STRIP, 0, 4); };
+    /* the picture goes to the card, and a first roof is drawn, long before the click */
+    const load = () => { g.bindTexture(g.TEXTURE_2D, g.createTexture()); g.pixelStorei(g.UNPACK_PREMULTIPLY_ALPHA_WEBGL, true); g.texImage2D(g.TEXTURE_2D, 0, g.RGBA, g.RGBA, g.UNSIGNED_BYTE, lid); g.generateMipmap(g.TEXTURE_2D);
+      g.texParameteri(g.TEXTURE_2D, g.TEXTURE_MIN_FILTER, g.LINEAR_MIPMAP_LINEAR); for (const k of [g.TEXTURE_WRAP_S, g.TEXTURE_WRAP_T]) g.texParameteri(g.TEXTURE_2D, k, g.CLAMP_TO_EDGE); ok = 1; const v = open; open = 0; paint(); open = v; paint(); };
+    e.addEventListener('webglcontextlost', () => { ok = 0; e.style.display = 'none'; });
+    return { load, paint, get ok() { return ok; } }; })();
   const home = { ux: 768, uy: 432, px: 768, py: 432, s: 1, a: 0, st: 1, dim: 0 }; let q = { ...home };
   /* wide window: the canvas is the whole scene. narrow one: the canvas is the window, at the real points of the screen, and the slide is part of the drawing */
   let P = null, dirty = false;
@@ -159,11 +185,11 @@ const plane = (() => {
     c.imageSmoothingQuality = 'high'; c.drawImage(top.pic, 0, 0, 1536, 864);
     for (const z of [0, 1, 2].filter(z => z !== S.z).concat(S.z)) if (part[z].ok) c.drawImage(part[z].pic, zoneX(z) - 340, 225, 680, 376);
     if (q.dim > .01) { c.fillStyle = `rgba(6,10,20,${.5 * q.dim})`; const [a, b] = TINT[S.z], l = TINT[2][0], e = TINT[0][1]; if (a > l + 1) c.fillRect(l, 308, a - l, 200); if (b < e - 1) c.fillRect(b, 308, e - b, 200); }
-    if (open < 1 && lid.ok) roof();
+    if (lidGL && lidGL.ok) lidGL.paint(); else if (open < 1 && lid.ok) roof();
   }
   const at = z => ({ ux: zoneX(z), uy: MIDY, px: 768, py: TOPY, s: K, a: 0, st: 1, dim: 1 });
   addEventListener('resize', size); size();
-  return { home, at, cv, touch, get open() { return open; }, set open(v) { open = v; draw(); }, get pose() { return q; }, set(p) { q = p; draw(); }, ready: () => Promise.race([wait(5000), (async () => { while (!top.ok || !lid.ok || !part[S.z].ok) await wait(30); })()]) };
+  return { home, at, cv, touch, get open() { return open; }, set open(v) { open = v; if (lidGL && lidGL.ok) lidGL.paint(); else draw(); }, get pose() { return q; }, set(p) { q = p; draw(); }, ready: () => Promise.race([wait(5000), (async () => { while (!top.ok || !lid.ok || !part[S.z].ok) await wait(30); })()]) };
 })();
 const lerp = (a, b, t) => a + (b - a) * t, ease = t => { t = Math.max(0, Math.min(1, t)); return t * t * t * (t * (6 * t - 15) + 10); };
 const run = (ms, f) => new Promise(done => { let l = 0, e = 0; const tick = n => { e += l ? Math.min(n - l, 34) : 0; l = n; const t = Math.min(1, e / ms); /* a late frame slows the camera, it never makes it jump */ f(t); t < 1 ? requestAnimationFrame(tick) : done(); }; requestAnimationFrame(tick); });
@@ -253,9 +279,9 @@ const toEnv = async () => { if (busy || held) return; const b = $('#toEnv'), her
   if (!await Promise.race([here, wait(60)])) { held = true; b.classList.add('hold'); b.setAttribute('aria-busy', true); await Promise.race([here, wait(6000)]); held = false; b.classList.remove('hold'); b.removeAttribute('aria-busy'); }
   if (S.screen === 'hero') await rise(); };
 const rise = () => move('env', async () => { await plane.ready(); $('#tints').style.opacity = 0; let roof;
-  await Promise.all([glide(0, panFor('env'), 2600), clip('up', 1.15, () => { plane.set(plane.home); plane.open = 0; show('top'); roof = slide(0, 1, 1500); })]);
+  await Promise.all([PHONE || glide(0, panFor('env'), 2600), clip('up', 1.15, () => { plane.set(plane.home); plane.open = 0; show('top'); roof = slide(0, 1, 1500); }, 160, PHONE ? panFor('env') : null)]);
   await roof; $('#tints').style.opacity = ''; });
-const toHero = () => move('hero', async () => { $('#tints').style.opacity = 0; await slide(1, 0, 1000); await Promise.all([glide(pan, 0, 2200), clip('up_r', 1.3, () => { $('#v-hero').currentTime = 0; show('hero'); })]); plane.open = 1; $('#tints').style.opacity = ''; });
+const toHero = () => move('hero', async () => { $('#tints').style.opacity = 0; await slide(1, 0, 1000); await Promise.all([PHONE || glide(pan, 0, 2200), clip('up_r', 1.3, () => { $('#v-hero').currentTime = 0; show('hero'); }, 160, PHONE ? 0 : null)]); plane.open = 1; $('#tints').style.opacity = ''; });
 const toSeats = () => move('seats', () => zoom(false));
 const outSeats = () => move('env', () => zoom(true));
 const toView = full => move('view', async () => { look.seat(); await dive(); S.seen = true; render(); if (full) look.to(1); });
@@ -345,7 +371,7 @@ function setFlat(on) { $('#flat').hidden = !on; B.classList.toggle('flatmap', on
 const flight = i => { S.f = (i + FLIGHTS.length) % FLIGHTS.length; render(); };
 $('#prev').onclick = () => flight(S.f - 1); $('#next').onclick = () => flight(S.f + 1);
 $('#all').onclick = e => { const b = e.target.closest('[data-f]'); if (b) { flight(+b.dataset.f); closePops(); } };
-function zone(i) { S.z = i; S.seen = false; buildSeats(); render(); frame(); look.prep(); }
+function zone(i) { S.z = i; S.seen = false; buildSeats(); render(); frame(); look.prep(); if (PHONE && !calm) (async () => { while (busy) await wait(150); await clipReady('up_r'); clipReady('up'); })(); }
 $('#cards').onclick = e => { const c = e.target.closest('[data-c]'); if (c) zone(+c.dataset.c); };
 $('#cards').onkeydown = e => { const d = { ArrowRight: -1, ArrowLeft: 1, ArrowDown: 1, ArrowUp: -1 }[e.key]; if (d) { zone((S.z + d + 3) % 3); $$('.card')[S.z].focus(); } };
 $('#zonePop').onclick = async e => { const b = e.target.closest('[data-z]'); if (!b) return; const i = +b.dataset.z; closePops(); if (i === S.z) return;
@@ -383,7 +409,8 @@ document.fonts.ready.then(() => { if (S.screen === 'hero' && !busy) { fit(); bui
 (async () => { const free = async () => { while (busy) await wait(150); };
   await Promise.race([Promise.all([plane.ready(), calm || clipReady('up')]), wait(12000)]);
   const vh = $('#v-hero'); vh.src = 'media/hero.mp4'; if (S.screen === 'hero' && !busy) vh.play().catch(() => {});   // until here the still picture stands in for it
+  if (PHONE) { await Promise.all($$('#rest img,#cab,#cabhd').map(e => fetch(e.dataset.src.replace('*', flip() ? '_m' : ''), { priority: 'low' }).then(r => r.blob()).catch(() => 0))); for (let q = 0; q < 6; await wait(150)) q = S.screen === 'hero' || busy ? 0 : q + 1; }   // only when the page has stood still for a moment
   await free(); look.prep();
-  await wait(2500); await free(); if (!calm) await Promise.race([clipReady('up_r'), wait(12000)]); await free(); turn.load(); })();
+  await wait(PHONE ? 600 : 2500); await free(); if (!calm) await Promise.race([clipReady('up_r'), wait(12000)]); await free(); turn.load(); })();
 window.__site = { S, tunnel, look, turn, plane, dive, zoom };
 })();

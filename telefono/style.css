@@ -189,6 +189,9 @@ body:not([data-screen=hero]) .steps,.moving .steps{opacity:0;pointer-events:none
 @media(max-height:480px) and (max-width:820px){.card{padding:6px 9px;font-size:12px}.card .ck{display:none}.round#prev,.round#next{display:none}.bar,.foot{gap:12px}.cta{padding:0 18px;gap:10px;font-size:15px}.trip span{padding:0 9px}.trip{font-size:13px}}
 @media(max-height:480px){.side{top:14px}.side button{height:34px;min-width:98px;padding:0 14px}.thumb+.info{margin-left:0}}
 @media(max-height:480px) and (max-width:820px){.side{left:auto;right:20px;transform:none}}
+/* phones: the roof is a layer of its own over the aircraft, and the take-off clip holds only the part an upright phone can see */
+.layer>#lid{top:32.9861%;height:28.9352%;display:none}.clip.p{left:30%;width:60%;right:auto;will-change:transform}
+@media(max-width:820px) and (min-height:481px){.layer>#lid{left:calc(50% - 50vw - var(--pan,0px));right:auto;width:100vw}}
 
 /* shared copy: always says what it is */
 .unoff{margin-left:12px;padding-left:12px;border-left:1px solid currentColor;font:500 11px/1.25 inherit;font-family:inherit;color:#fff;text-align:left;transition:color .4s}
